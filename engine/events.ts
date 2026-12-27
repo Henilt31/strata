@@ -77,3 +77,21 @@ export type EventBody =
   | C<'settings.changed'> | (C<'void'> & { title: string });
 
 export type LedgerEvent = { id: string; at: string; day: string } & EventBody;
+
+export function describe(e: EventBody): string {
+  switch (e.type) {
+    case 'task.done': return `Finish: ${e.title}`;
+    case 'recall.graded': return `Recall (${e.grade}): ${e.title}`;
+    case 'session.logged': return `Study ${Math.round(e.minutes)}m: ${e.title}`;
+    case 'practice.logged': return `Practice (${e.outcome}): ${e.title}`;
+    case 'day.reviewed': return `Review day ${e.date}`;
+    case 'week.reviewed': return `Review week of ${e.week}`;
+    case 'resource.added': return `Shelve: ${e.title}`;
+    case 'resource.marked': return `Mark resource ${e.state}`;
+    case 'roadmap.saved': return `Save roadmap: ${e.title}`;
+    case 'roadmap.paused': return `${e.paused ? 'Pause' : 'Resume'} roadmap: ${e.title}`;
+    case 'roadmap.removed': return `Remove roadmap: ${e.title}`;
+    case 'settings.changed': return `Change settings: ${Object.keys(e.patch).join(', ')}`;
+    case 'void': return `Undo: ${e.title}`;
+  }
+}

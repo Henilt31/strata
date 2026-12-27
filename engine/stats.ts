@@ -71,3 +71,19 @@ export function weeklyMinutes(s: State, today: Day, weeks = 12) {
     return { week, minutes: Array.from({ length: 7 }, (_, d) => byDay.get(addDays(week, d)) ?? 0).reduce((a, b) => a + b, 0) };
   });
 }
+export function trackProgress(s: State) {
+  return s.tracks.map((track) => {
+    const tasks = s.roadmaps.flatMap((r) => allTasks(r.doc)).filter((t) => t.track === track);
+    return { track, total: tasks.length, done: tasks.filter((t) => s.done.has(t.id)).length, minutes: s.layers.filter((l) => l.track === track).reduce((n, l) => n + l.minutes, 0) };
+  });
+}
+export function roadmapProgress(s: State, id: string) {
+  const tasks = allTasks(s.roadmaps.find((r) => r.id === id)!.doc);
+  const done = tasks.filter((t) => s.done.has(t.id));
+  const sum = (ts: typeof tasks) => ts.reduce((n, t) => n + t.minutes, 0);
+  return { total: tasks.length, done: done.length, minutes: sum(tasks), doneMinutes: sum(done), fraction: tasks.length ? sum(done) / sum(tasks) : 0 };
+}
+export function averageStrength(s: State, today: Day): number | null {
+  const m = [...s.memories.values()];
+  return m.length ? m.reduce((n, x) => n + strength(x, today), 0) / m.length : null;
+}

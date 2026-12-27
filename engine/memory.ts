@@ -15,3 +15,14 @@ export const firstStability = (confidence: number) => FIRST[confidence] ?? 2.5;
 export function strength(m: Pick<Memory, 'stability' | 'last'>, today: Day): number {
   return 1 / (1 + Math.max(0, daysBetween(m.last, today)) / (9 * m.stability));
 }
+/** Recalling something nearly forgotten strengthens it more than an early review does. */
+export function grade(m: Memory, g: Grade, today: Day): Memory {
+  const r = strength(m, today);
+  const same = daysBetween(m.last, today) < 1;
+  const stability = g === 'forgot' ? Math.max(1, m.stability * 0.35)
+    : same ? m.stability : Math.min(365, m.stability * (1 + (GROWTH[g] - 1) * (0.6 + 4 * (1 - r))));
+  return { ...m, stability, last: today, reviews: m.reviews + 1, lapses: m.lapses + (g === 'forgot' ? 1 : 0) };
+}
+export function dueOn(m: Memory, retention: number): Day {
+  return addDays(m.last, Math.max(1, Math.round(9 * m.stability * (1 / retention - 1))));
+}

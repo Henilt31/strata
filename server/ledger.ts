@@ -38,3 +38,58 @@ export const loadState = cache(async (): Promise<{ state: State; today: string; 
   const state = reduce(events, systemZone());
   return { state, events, today: localDay(new Date(), state.settings.timezone, state.settings.rolloverHour) };
 });
+
+/** Checks a request against the current record and fills in what the client must not decide. */
+export function resolve(c: Command, s: State, events: LedgerEvent[], today: string): EventBody {
+  switch (c.type) {
+    case 'task.done': {
+      const hit = findTask(s, c.task);
+      if (!hit) throw new Refused('That task is no longer in a roadmap.');
+      if (s.done.has(c.task)) throw new Refused('That task is already finished.');
+      if (hit.task.after.some((d) => !s.done.has(d))) throw new Refused('Finish the tasks it depends on first.');
+      const timed = events.reduce((n, e) => (e.type === 'session.logged' && e.task === c.task ? n + e.minutes : n), 0);
+      return { ...c, minutes: c.minutes ?? (timed || hit.task.minutes), title: hit.task.title, track: hit.task.track, effort: hit.task.effort, roadmap: hit.roadmap.id };
+    }
+    case 'recall.graded': {
+      const m = s.memories.get(c.memory);
+      if (!m) throw new Refused('There is nothing to recall there.');
+      return { ...c, title: m.title, track: m.track };
+    }
+    case 'session.logged': {
+      const hit = c.task ? findTask(s, c.task) : null;
+      return { ...c, task: hit ? c.task : undefined, title: hit?.task.title ?? (c.note || 'Open study'), track: hit?.task.track ?? 'General' };
+    }
+    case 'roadmap.saved': {
+      const existing = c.roadmap ? s.roadmaps.find((r) => r.id === c.roadmap) : undefined;
+      if (c.roadmap && !existing) throw new Refused('That roadmap no longer exists.');
+      let key = c.roadmap ?? '';
+      if (!key) {
+        const base = slugify(parseRoadmap(c.source, 'x').title) || 'roadmap';
+        const taken = new Set(events.flatMap((e) => (e.type === 'roadmap.saved' ? [e.roadmap] : [])));
+        for (let n = 1; !key || taken.has(key); n++) key = n === 1 ? base : `${base}-${n}`;
+      }
+      const doc = parseRoadmap(c.source, key);
+      if (!allTasks(doc).length) throw new Refused('No tasks found. Add list items like "- Read chapter one".');
+      const remap = Object.fromEntries(diffRoadmaps(existing?.doc ?? null, doc).renamed.map(({ from, to }) => [from.id, to.id]));
+      return { ...c, roadmap: key, title: doc.title, remap };
+    }
+    case 'roadmap.paused': case 'roadmap.removed': {
+      const r = s.roadmaps.find((x) => x.id === c.roadmap);
+      if (!r) throw new Refused('That roadmap no longer exists.');
+      return { ...c, title: r.doc.title };
+    }
+    case 'day.reviewed':
+      if (c.date > today) throw new Refused('That day has not happened yet.');
+      return c;
+    case 'resource.marked':
+      if (!s.resources.some((r) => r.id === c.resource)) throw new Refused('That resource is no longer on the shelf.');
+      return c;
+    case 'void': {
+      const target = events.find((e) => e.id === c.target);
+      if (!target) throw new Refused('That entry does not exist.');
+      if (voidedIds(events).has(c.target)) throw new Refused('That entry is already undone.');
+      return { ...c, title: describe(target) };
+    }
+    default: return c;
+  }
+}

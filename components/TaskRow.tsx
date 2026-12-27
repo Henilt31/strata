@@ -54,3 +54,14 @@ export function TaskRow({ task, tracks, metres, showRoadmap = false }: { task: P
     </li>
   );
 }
+
+export function DoneRow({ title, event, detail }: { title: string; event: string; detail?: string }) {
+  const { record } = useStrata();
+  return (
+    <li className="flex items-center gap-3 px-4 py-2.5 border-b border-line last:border-0 text-muted">
+      <span className="w-6 h-6 shrink-0 grid place-items-center rounded-sm bg-ink text-surface"><Check size={16} strokeWidth={2.6} aria-label="Finished" /></span>
+      <span className="flex-1 min-w-0">{title}{detail && <span className="text-sm block">{detail}</span>}</span>
+      <button className="btn btn-quiet px-2" aria-label={`Undo ${title}`} data-tip="Undo" data-tip-side="right" onClick={() => record({ type: 'void', target: event }, 'Undone')}><Undo2 size={16} /></button>
+    </li>
+  );
+}

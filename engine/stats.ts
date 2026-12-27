@@ -30,3 +30,11 @@ export function rhythm(s: State, today: Day) {
   }
   return { current: run, longest, activeDays: active.size, activeToday: active.has(today), first };
 }
+
+/** Colour slot for a track: eight hues in order of first appearance, then neutrals for the rest. */
+export function slot(tracks: string[], track: string): number {
+  if (track === 'Practice') return 9;
+  if (track === 'General') return 10;
+  const i = tracks.filter((t) => t !== 'Practice' && t !== 'General').indexOf(track);
+  return i < 0 || i > 7 ? 8 : i;
+}

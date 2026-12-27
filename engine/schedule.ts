@@ -22,3 +22,30 @@ function describeTask(s: State, r: StoredRoadmap, t: Task, unit: string): Planne
 export function openTasks(s: State, r: StoredRoadmap): PlannedTask[] {
   return r.doc.units.flatMap((u) => u.tasks.filter((t) => !s.done.has(t.id)).map((t) => describeTask(s, r, t, u.title)));
 }
+
+/**
+ * Fits the day to the time actually available. Missed work never piles up as a debt:
+ * the queue simply continues from where it stopped, and finish dates move honestly.
+ */
+export function planDay(s: State, today: Day): Plan {
+  const budget = s.settings.budget[weekday(today)] ?? 0;
+  const used = s.layers.filter((l) => l.day === today).reduce((n, l) => n + l.minutes, 0);
+  const doneToday = [...s.done.values()].filter((d) => d.day === today);
+  const due = dueMemories(s, today);
+  // Recall takes at most 40% of a day, weakest first, so a backlog cannot crowd out new work.
+  const recalledToday = s.layers.filter((l) => l.day === today && l.kind === 'recall').length;
+  const slots = Math.max(0, Math.max(1, Math.floor((budget * 0.4) / RECALL_MINUTES)) - recalledToday);
+  const recall = budget ? due.slice(0, slots) : [];
+  let left = budget - used - recall.length * RECALL_MINUTES;
+
+  const queues = activeRoadmaps(s, today).map((r) => openTasks(s, r).filter((t) => !t.waitingOn.length));
+  const order: PlannedTask[] = [];
+  for (let i = 0; queues.some((q) => i < q.length); i++) for (const q of queues) if (q[i]) order.push(q[i]!);
+
+  const tasks: PlannedTask[] = [];
+  for (const t of order) {
+    const nothingYet = !tasks.length && !doneToday.length;
+    if (budget > 0 && (left >= t.minutes * 0.75 || nothingYet)) { tasks.push(t); left -= t.minutes; } else break;
+  }
+  return { budget, used, recall, tasks, next: order.slice(tasks.length, tasks.length + 6), doneToday, rest: budget === 0 };
+}

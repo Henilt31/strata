@@ -138,3 +138,16 @@ group('rhythm and depth', () => {
   it('records gaps between layers', () => expect(coreBands(reduce([study('2026-01-02'), study('2026-01-06')]), '2026-01-06').map((b) => b.gapBefore)).toEqual([0, 3]));
   it('never runs past the deepest epoch', () => expect(depth(1e6)).toMatchObject({ epoch: 'Tonian', next: null, fraction: 1 }));
 });
+
+group('dates', () => {
+  it('uses the learner’s own midnight, plus the rollover', () => {
+    const t = new Date('2026-01-05T20:00:00Z'); // 01:30 on the 6th in India
+    expect(localDay(t, 'Asia/Kolkata', 0)).toBe('2026-01-06');
+    expect(localDay(t, 'Asia/Kolkata', 4)).toBe('2026-01-05');
+  });
+  it('handles leap days and week starts', () => {
+    expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
+    expect(isDay('2026-02-30')).toBe(false);
+    expect(weekStart('2026-01-04')).toBe('2025-12-29');
+  });
+});

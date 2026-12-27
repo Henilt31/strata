@@ -45,3 +45,26 @@ def pearson(x, y):
     sxx = sum((a - mx) ** 2 for a in x)
     syy = sum((b - my) ** 2 for b in y)
     return sxy / (sxx * syy) ** 0.5 if sxx and syy else 0.0
+
+
+def association(x, y, rng):
+    """Spearman's rho with a two-sided permutation p-value."""
+    rx, ry = ranks(x), ranks(y)
+    rho = pearson(rx, ry)
+    shuffled = ry[:]
+    hits = 0
+    for _ in range(PERMUTATIONS):
+        rng.shuffle(shuffled)
+        if abs(pearson(rx, shuffled)) >= abs(rho) - 1e-12:
+            hits += 1
+    return rho, (hits + 1) / (PERMUTATIONS + 1)
+
+
+def holm(ps):
+    """Holm correction: testing several pairs must not manufacture a finding."""
+    out = [0.0] * len(ps)
+    worst = 0.0
+    for place, i in enumerate(sorted(range(len(ps)), key=ps.__getitem__)):
+        worst = max(worst, min(1.0, ps[i] * (len(ps) - place)))
+        out[i] = worst
+    return out

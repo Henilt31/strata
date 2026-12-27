@@ -68,3 +68,17 @@ def holm(ps):
         worst = max(worst, min(1.0, ps[i] * (len(ps) - place)))
         out[i] = worst
     return out
+
+
+def links(days, rng):
+    reviewed = [d for d in days if "mood" in d]
+    result = {"ready": len(reviewed) >= LINK_MIN_DAYS, "days": len(reviewed), "need": LINK_MIN_DAYS, "pairs": []}
+    if not result["ready"]:
+        return result
+    tested = [association([d[a] for d in reviewed], [d[b] for d in reviewed], rng) for a, b in PAIRS]
+    for (a, b), (rho, _), p in zip(PAIRS, tested, holm([p for _, p in tested])):
+        result["pairs"].append({
+            "a": a, "b": b, "n": len(reviewed), "rho": round(rho, 2), "p": round(p, 4),
+            "verdict": "clear" if p < 0.05 else "none",
+        })
+    return result

@@ -21,3 +21,11 @@
   --ground: #0d1514; --surface: #141d1c; --wash: #1f2b29; --ink: #e4ebe7; --muted: #9aaaa5; --line: #2d3b38; --flag: #ff7a50;
   --t0: #c98524; --t1: #4a88d0; --t2: #d9614a; --t3: #1f9e8a; --t4: #a868ba; --t5: #75a02f; --t6: #d4629a; --t7: #7184e0; --t8: #74827e; --t9: #b4c7c1; --t10: #55635f;
 }
+@layer base {
+  body { background: var(--ground); color: var(--ink); font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  h1 { font-size: 2.5rem; line-height: 1.02; font-weight: 700; font-stretch: 78%; letter-spacing: -.01em; text-wrap: balance; }
+  h2 { font-size: 1.25rem; line-height: 1.2; font-weight: 650; font-stretch: 88%; }
+  button, select, summary, label:has(input) { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .5; }
+  :focus-visible { outline: 2px solid var(--flag); outline-offset: 2px; }
+}

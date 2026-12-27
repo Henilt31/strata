@@ -124,3 +124,15 @@ def forecast(days, roadmaps, today, rng):
 
         result["roadmaps"].append({"roadmap": r["roadmap"], "early": at(0.1), "likely": at(0.5), "late": at(0.9)})
     return result
+
+
+def analyse(data):
+    rng = random.Random(data["today"])  # same record, same answer
+    return {
+        "forecast": forecast(data["days"], data["roadmaps"], data["today"], rng),
+        "links": links(data["days"], rng),
+    }
+
+
+if __name__ == "__main__":
+    json.dump(analyse(json.load(sys.stdin)), sys.stdout)

@@ -47,3 +47,16 @@ export async function status(): Promise<GitStatus> {
   ]);
   return { ready: true, head, commits: Number(count ?? 0), branch: branch ?? 'main', remote, ahead: ahead === null ? null : Number(ahead), autopush: auto === 'true', author, dirty: !!dirty, pushError: pushState.error };
 }
+
+/** One push at a time. Never forces, so a diverged remote is reported instead of overwritten. */
+export async function push(): Promise<void> {
+  if (pushState.running) await pushState.running;
+  pushState.running = git(['push', '-u', 'origin', 'HEAD'], 60_000)
+    .then(() => { pushState.error = null; }, (e: Error) => { pushState.error = e.message; })
+    .finally(() => { pushState.running = null; });
+  await pushState.running;
+  if (pushState.error) throw new Error(pushState.error);
+}
+export async function autopush() {
+  if ((await git(['config', '--local', 'strata.autopush']).catch(() => '')) === 'true') void push().catch(() => {});
+}

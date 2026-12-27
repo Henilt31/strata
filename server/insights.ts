@@ -21,3 +21,28 @@ export function insightInput(s: State, today: Day) {
     roadmaps: activeRoadmaps(s, today).map((r) => ({ roadmap: r.id, remaining: openTasks(s, r).reduce((n, t) => n + t.minutes, 0) })).filter((r) => r.remaining > 0),
   };
 }
+
+const shared = globalThis as unknown as { __strataInsights?: { key: string; value: Insights } };
+
+/** Statistics run in Python (standard library only) on this machine. */
+export async function insights(s: State, today: Day): Promise<InsightResult> {
+  const input = JSON.stringify(insightInput(s, today));
+  if (shared.__strataInsights?.key === input) return { ok: true, data: shared.__strataInsights.value };
+  const bin = process.env.STRATA_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  try {
+    const out = await new Promise<string>((resolve, reject) => {
+      const p = spawn(/* turbopackIgnore: true */ bin, ['-I', path.join(/* turbopackIgnore: true */ process.cwd(), 'analysis', 'insights.py')], { windowsHide: true, timeout: 20_000 });
+      let o = '', e = '';
+      p.stdout.on('data', (d) => (o += d)); p.stderr.on('data', (d) => (e += d));
+      p.on('error', reject);
+      p.on('close', (code) => (code === 0 ? resolve(o) : reject(new Error(e.trim().split('\n').at(-1) || `Python stopped with code ${code}`))));
+      p.stdin.on('error', () => {});
+      p.stdin.end(input);
+    });
+    const value = JSON.parse(out) as Insights;
+    shared.__strataInsights = { key: input, value };
+    return { ok: true, data: value };
+  } catch (e) {
+    return { ok: false, error: (e as NodeJS.ErrnoException).code === 'ENOENT' ? `Python was not found (tried "${bin}"). Install Python 3.9+ or set STRATA_PYTHON.` : (e as Error).message };
+  }
+}

@@ -1,0 +1,29 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { appendFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { record, readLedger } from '@/server/ledger';
+import { commitsByEvent, git, setRemote, status } from '@/server/git';
+import { allowed, checkPassphrase, issue, sameOrigin, verify } from '@/server/auth';
+import { reduce } from '@/engine/reduce';
+import { allTasks } from '@/engine/roadmap';
+
+let dir: string;
+beforeEach(() => {
+  dir = mkdtempSync(path.join(tmpdir(), 'strata-'));
+  vi.stubEnv('STRATA_DATA', dir);
+  for (const k of ['AUTHOR', 'COMMITTER']) { vi.stubEnv(`GIT_${k}_NAME`, 'Test'); vi.stubEnv(`GIT_${k}_EMAIL`, 'test@example.invalid'); }
+});
+afterEach(() => { vi.unstubAllEnvs(); rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); });
+
+it('makes one real commit per entry, even when many arrive at once', async () => {
+  await record({ type: 'roadmap.saved', source: '# R\n' + Array.from({ length: 6 }, (_, i) => `- Task number ${i}`).join('\n') });
+  const tasks = allTasks(reduce((await readLedger()).events).roadmaps[0]!.doc);
+  const results = await Promise.all(tasks.map((t) => record({ type: 'task.done', task: t.id, confidence: 3, note: '' })));
+  const { events } = await readLedger();
+  expect(reduce(events).done.size).toBe(6);
+  expect(new Set(results.map((r) => r.hash)).size).toBe(6);
+  expect((await status()).commits).toBe(7);
+  const map = await commitsByEvent();
+  for (const r of results) expect(map.get(r.event.id)).toBe(r.hash);
+});

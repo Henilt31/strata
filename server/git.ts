@@ -60,3 +60,13 @@ export async function push(): Promise<void> {
 export async function autopush() {
   if ((await git(['config', '--local', 'strata.autopush']).catch(() => '')) === 'true') void push().catch(() => {});
 }
+
+const REMOTE = /^(https:\/\/[\w.-]+\/[\w./-]+|git@[\w.-]+:[\w./-]+)$/;
+export async function setRemote(url: string | null) {
+  await ensureRepo();
+  if (url === null) { await git(['remote', 'remove', 'origin']); return; }
+  if (!REMOTE.test(url)) throw new Error('Use an address like https://github.com/you/learning.git, without a token in it.');
+  const has = await git(['remote', 'get-url', 'origin']).catch(() => null);
+  await git(['remote', has ? 'set-url' : 'add', 'origin', url]);
+}
+export const setAutopush = (on: boolean) => git(['config', '--local', 'strata.autopush', String(on)]);

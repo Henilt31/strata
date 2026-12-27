@@ -28,3 +28,15 @@ export const defaults = (timezone = 'UTC'): Settings => ({
   metres: { light: 4, steady: 8, deep: 14 }, retention: 0.9,
   badges: { core: false, rhythm: false, depth: false, progress: false },
 });
+
+const PRACTICE = { solo: 6, hint: 4, 'looked-up': 2 } as const;
+
+/** Undo is itself an event, and can be undone. Walking backwards settles chains of any length. */
+export function voidedIds(events: LedgerEvent[]): Set<string> {
+  const voided = new Set<string>();
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i]!;
+    if (e.type === 'void' && !voided.has(e.id)) voided.add(e.target);
+  }
+  return voided;
+}

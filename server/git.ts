@@ -33,3 +33,17 @@ export async function commit(message: string): Promise<{ hash: string | null; er
     return { hash: null, error: (e as Error).message };
   }
 }
+
+export interface GitStatus { ready: boolean; head: string | null; commits: number; branch: string; remote: string | null; ahead: number | null; autopush: boolean; author: string | null; dirty: boolean; pushError: string | null }
+const shared = globalThis as unknown as { __strataPush?: { error: string | null; running: Promise<void> | null } };
+const pushState = (shared.__strataPush ??= { error: null, running: null });
+
+export async function status(): Promise<GitStatus> {
+  const q = (args: string[]) => git(args).catch(() => null);
+  if (!existsSync(path.join(dataDir(), '.git'))) return { ready: false, head: null, commits: 0, branch: 'main', remote: null, ahead: null, autopush: false, author: null, dirty: false, pushError: null };
+  const [head, count, branch, remote, ahead, auto, author, dirty] = await Promise.all([
+    q(['rev-parse', '--short', 'HEAD']), q(['rev-list', '--count', 'HEAD']), q(['symbolic-ref', '--short', 'HEAD']), q(['remote', 'get-url', 'origin']),
+    q(['rev-list', '--count', '@{u}..HEAD']), q(['config', '--local', 'strata.autopush']), q(['config', 'user.email']), q(['status', '--porcelain']),
+  ]);
+  return { ready: true, head, commits: Number(count ?? 0), branch: branch ?? 'main', remote, ahead: ahead === null ? null : Number(ahead), autopush: auto === 'true', author, dirty: !!dirty, pushError: pushState.error };
+}

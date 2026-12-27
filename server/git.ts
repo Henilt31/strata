@@ -16,3 +16,9 @@ export function git(args: string[], timeout = 20_000): Promise<string> {
     }, (err, stdout, stderr) => (err ? reject(new Error((stderr || err.message).trim())) : resolve(stdout.trim())));
   });
 }
+
+export async function ensureRepo() {
+  await mkdir(path.join(dataDir(), 'events'), { recursive: true });
+  // Checked by path: asking git would find a parent repository and commit into that instead.
+  if (!existsSync(path.join(dataDir(), '.git'))) await git(['init', '-b', 'main']);
+}

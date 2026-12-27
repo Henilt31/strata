@@ -38,3 +38,23 @@ export function slot(tracks: string[], track: string): number {
   const i = tracks.filter((t) => t !== 'Practice' && t !== 'General').indexOf(track);
   return i < 0 || i > 7 ? 8 : i;
 }
+
+export interface CoreBand { day: Day; track: string; minutes: number; strength: number; items: string[]; gapBefore: number }
+
+/** One band per track per day, oldest first, fading as the memories in it fade. */
+export function coreBands(s: State, today: Day, since?: Day): CoreBand[] {
+  const groups = new Map<string, Layer[]>();
+  for (const l of [...s.layers].sort((a, b) => a.day.localeCompare(b.day) || a.at.localeCompare(b.at))) {
+    if (since && l.day < since) continue;
+    const k = `${l.day}|${l.track}`;
+    groups.set(k, [...(groups.get(k) ?? []), l]);
+  }
+  let prev: Day | null = null;
+  return [...groups.values()].map((ls) => {
+    const day = ls[0]!.day;
+    const mem = ls.flatMap((l) => { const m = l.memory && s.memories.get(l.memory); return m ? [strength(m, today)] : []; });
+    const gapBefore = prev && prev !== day ? daysBetween(prev, day) - 1 : 0;
+    prev = day;
+    return { day, track: ls[0]!.track, minutes: ls.reduce((n, l) => n + l.minutes, 0), strength: mem.length ? mem.reduce((a, b) => a + b) / mem.length : 1, items: [...new Set(ls.map((l) => l.title))], gapBefore };
+  });
+}

@@ -51,3 +51,23 @@ it('accepts only plain remotes', async () => {
   await setRemote('https://github.com/a/b.git');
   expect(await git(['remote', 'get-url', 'origin'])).toBe('https://github.com/a/b.git');
 });
+
+it('is closed unless local or signed in', () => {
+  vi.stubEnv('STRATA_PASSPHRASE', '');
+  expect(allowed('localhost:4242', undefined)).toBe(true);
+  expect(allowed('evil.example', undefined)).toBe(false);
+  vi.stubEnv('STRATA_PASSPHRASE', 'correct horse battery');
+  const { value } = issue();
+  expect(allowed('localhost:4242', undefined)).toBe(false);
+  expect(allowed('evil.example', value)).toBe(true);
+  expect(verify(value.replace(/^\d/, '9'))).toBe(false);
+  expect(verify(issue(0).value)).toBe(false);
+  expect([checkPassphrase('correct horse battery'), checkPassphrase('nope')]).toEqual([true, false]);
+  vi.stubEnv('STRATA_PASSPHRASE', 'a different passphrase');
+  expect(verify(value)).toBe(false);
+});
+
+it('rejects cross-site writes', () => {
+  const r = (o?: string) => new Request('http://localhost:4242/api/events', { headers: { host: 'localhost:4242', ...(o && { origin: o }) } });
+  expect([sameOrigin(r('http://localhost:4242')), sameOrigin(r('https://evil.example')), sameOrigin(r())]).toEqual([true, false, false]);
+});

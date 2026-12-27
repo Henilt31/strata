@@ -1,0 +1,18 @@
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+
+export function dataDir(): string {
+  return path.resolve(/* turbopackIgnore: true */ process.env.STRATA_DATA || path.join(process.cwd(), 'ledger'));
+}
+
+export function git(args: string[], timeout = 20_000): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile('git', ['-C', dataDir(), ...args], {
+      timeout, windowsHide: true, maxBuffer: 8e6,
+      // Never block the app on a hidden credential prompt.
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' },
+    }, (err, stdout, stderr) => (err ? reject(new Error((stderr || err.message).trim())) : resolve(stdout.trim())));
+  });
+}

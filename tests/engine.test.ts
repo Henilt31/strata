@@ -125,3 +125,16 @@ group('memory', () => {
   });
   it('cannot be inflated by repeating on the same day', () => expect(grade({ ...m, last: '2026-01-11' }, 'easy', '2026-01-11').stability).toBe(10));
 });
+
+group('rhythm and depth', () => {
+  const study = (d: string) => ev(d, { type: 'session.logged', minutes: 30, title: 'x', track: 'General', note: '' });
+  it('steps over rest days, breaks on missed ones, and waits for today', () => {
+    // 2026-01-02 is a Friday; Sunday the 4th is set as a rest day.
+    const s = reduce([budget([0, 60, 60, 60, 60, 60, 60]), ...['2026-01-02', '2026-01-03', '2026-01-05'].map(study)]);
+    expect(rhythm(s, '2026-01-06')).toMatchObject({ current: 3, longest: 3 });
+    expect(rhythm(s, '2026-01-07').current).toBe(0);
+    expect(finds(s).find((f) => f.id === 'run5')).toMatchObject({ have: 3, found: null });
+  });
+  it('records gaps between layers', () => expect(coreBands(reduce([study('2026-01-02'), study('2026-01-06')]), '2026-01-06').map((b) => b.gapBefore)).toEqual([0, 3]));
+  it('never runs past the deepest epoch', () => expect(depth(1e6)).toMatchObject({ epoch: 'Tonian', next: null, fraction: 1 }));
+});

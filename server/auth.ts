@@ -44,3 +44,10 @@ export function sameOrigin(req: Request): boolean {
   const origin = req.headers.get('origin');
   try { return !!origin && new URL(origin).host === req.headers.get('host'); } catch { return false; }
 }
+
+const failures: number[] = [];
+export function throttled(now = Date.now()): boolean {
+  while (failures.length && failures[0]! < now - 15 * 60_000) failures.shift();
+  return failures.length >= 8;
+}
+export const noteFailure = () => { failures.push(Date.now()); };

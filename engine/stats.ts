@@ -87,3 +87,49 @@ export function averageStrength(s: State, today: Day): number | null {
   const m = [...s.memories.values()];
   return m.length ? m.reduce((n, x) => n + strength(x, today), 0) / m.length : null;
 }
+
+export interface Find { id: string; name: string; how: string; have: number; need: number; found: Day | null }
+
+/** Milestones are measured from the record on every read, including the day each one was reached. */
+export function finds(s: State): Find[] {
+  const days = [...new Set(s.layers.map((l) => l.day))].sort();
+  const reach = (list: Day[], need: number): Pick<Find, 'have' | 'need' | 'found'> => ({ have: Math.min(list.length, need), need, found: [...list].sort()[need - 1] ?? null });
+  const kind = (k: Layer['kind']) => s.layers.filter((l) => l.kind === k).map((l) => l.day);
+  const total = (need: number, pick: (l: Layer) => number) => {
+    let sum = 0, found: Day | null = null;
+    for (const l of [...s.layers].sort((a, b) => a.day.localeCompare(b.day))) { sum += pick(l); if (!found && sum >= need) found = l.day; }
+    return { have: Math.min(Math.round(sum), need), need, found };
+  };
+  const run = (need: number) => {
+    let best = 0, cur = 0, found: Day | null = null;
+    const set = new Set(days);
+    if (days.length) for (let d = days[0]!; d <= days.at(-1)!; d = addDays(d, 1)) {
+      if (set.has(d)) { best = Math.max(best, ++cur); if (!found && cur >= need) found = d; }
+      else if (s.settings.budget[weekday(d)]) cur = 0;
+    }
+    return { have: Math.min(best, need), need, found };
+  };
+  const tasks = [...s.done.values()];
+  const units = s.roadmaps.flatMap((r) => r.doc.units).filter((u) => u.tasks.every((t) => s.done.has(t.id))).map((u) => u.tasks.map((t) => s.done.get(t.id)!.day).sort().at(-1)!);
+  const maps = s.roadmaps.filter((r) => allTasks(r.doc).length && allTasks(r.doc).every((t) => s.done.has(t.id))).map((r) => allTasks(r.doc).map((t) => s.done.get(t.id)!.day).sort().at(-1)!);
+  const solid = [...s.memories.values()].filter((m) => m.stability >= 60).map((m) => m.last);
+  const solo = s.practice.filter((p) => p.outcome === 'solo');
+  return [
+    { id: 'surface', name: 'Break ground', how: 'Finish your first task', ...reach(tasks.map((t) => t.day), 1) },
+    { id: 'recall1', name: 'Second look', how: 'Recall something you finished earlier', ...reach(kind('recall'), 1) },
+    { id: 'run5', name: 'Bedding plane', how: 'Study 5 scheduled days in a row', ...run(5) },
+    { id: 'unit', name: 'Whole bed', how: 'Finish every task in a unit', ...reach(units, 1) },
+    { id: 'hours10', name: 'Ten hours down', how: 'Record 10 hours of study', ...total(600, (l) => l.minutes) },
+    { id: 'journal7', name: 'Field notes', how: 'Review 7 days', ...reach([...s.reviews.keys()], 7) },
+    { id: 'deep10', name: 'Hard rock', how: 'Finish 10 deep tasks', ...reach(tasks.filter((t) => t.effort === 'deep').map((t) => t.day), 10) },
+    { id: 'solo20', name: 'No hammer', how: 'Solve 20 practice problems without help', ...reach(solo.map((p) => p.day), 20) },
+    { id: 'recall50', name: 'Compaction', how: 'Complete 50 recalls', ...reach(kind('recall'), 50) },
+    { id: 'run20', name: 'Continuous section', how: 'Study 20 scheduled days in a row', ...run(20) },
+    { id: 'solid10', name: 'Lithified', how: 'Hold 10 memories stable for 60 days', ...reach(solid, 10) },
+    { id: 'patterns8', name: 'Mixed assemblage', how: 'Practise 8 different patterns', ...reach([...new Map([...s.practice].reverse().map((p) => [p.pattern.toLowerCase(), p.day])).values()], 8) },
+    { id: 'tasks50', name: 'Fifty beds', how: 'Finish 50 tasks', ...reach(tasks.map((t) => t.day), 50) },
+    { id: 'hours100', name: 'Hundred hours down', how: 'Record 100 hours of study', ...total(6000, (l) => l.minutes) },
+    { id: 'map1', name: 'Full section', how: 'Finish an entire roadmap', ...reach(maps, 1) },
+    { id: 'run60', name: 'Unbroken record', how: 'Study 60 scheduled days in a row', ...run(60) },
+  ];
+}

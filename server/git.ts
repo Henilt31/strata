@@ -70,3 +70,15 @@ export async function setRemote(url: string | null) {
   await git(['remote', has ? 'set-url' : 'add', 'origin', url]);
 }
 export const setAutopush = (on: boolean) => git(['config', '--local', 'strata.autopush', String(on)]);
+
+/** Short hash of the commit that introduced each event, read from history. */
+export async function commitsByEvent(): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const log = await git(['log', '--format=@%h', '-p', '--unified=0', '--no-color', '--', 'events']).catch(() => '');
+  let h = '';
+  for (const line of log.split('\n')) {
+    if (line.startsWith('@') && !line.startsWith('@@')) h = line.slice(1);
+    else if (line.startsWith('+{')) { const id = /^\+\{"id":"([^"]+)"/.exec(line)?.[1]; if (id) out.set(id, h); }
+  }
+  return out;
+}

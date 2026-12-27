@@ -93,3 +93,24 @@ group('ledger reduction', () => {
     expect(reduce([save('2026-01-05'), done('2026-01-05', a!), save('2026-01-06', '# Rust\n- Other')]).metres).toBe(8);
   });
 });
+
+group('scheduling', () => {
+  it('fits the budget, hides locked tasks and never stacks up overdue work', () => {
+    const src = '# R\n' + Array.from({ length: 30 }, (_, i) => `- Task ${i} ~30m`).join('\n') + '\n- Locked after:x\n';
+    const at = (day: string) => planDay(reduce([save('2026-01-05', src), budget([60, 60, 60, 60, 60, 60, 60])]), day);
+    expect(at('2026-01-05').tasks).toHaveLength(2);
+    expect(at('2026-01-25').tasks).toHaveLength(2);
+    expect(planDay(reduce([save('2026-01-05')]), '2026-01-05').tasks.every((t) => !t.waitingOn.length)).toBe(true);
+  });
+  it('offers nothing on a rest day', () => {
+    const p = planDay(reduce([save('2026-01-04'), budget([0, 60, 60, 60, 60, 60, 60])]), '2026-01-04');
+    expect([p.rest, p.tasks.length]).toEqual([true, 0]);
+  });
+  it('always offers one task even when it is bigger than the day', () => {
+    expect(planDay(reduce([save('2026-01-05', '- Huge ~8h')]), '2026-01-05').tasks).toHaveLength(1);
+  });
+  it('projects the finish from the weekly budget', () => {
+    const s = reduce([save('2026-01-05', '- A ~60m\n- B ~60m'), budget([0, 60, 0, 60, 0, 0, 0])]);
+    expect(plannedFinish(s, '2026-01-05').get('rust')).toBe('2026-01-07');
+  });
+});

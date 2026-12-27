@@ -1,0 +1,35 @@
+{
+  "name": "strata",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A learning record laid down in layers. Every entry is a git commit you own.",
+  "license": "MIT",
+  "repository": "github:Henilt31/strata",
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 4242",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 4242",
+    "test": "vitest run",
+    "test:py": "python -m unittest discover -s analysis -p \"test_*.py\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

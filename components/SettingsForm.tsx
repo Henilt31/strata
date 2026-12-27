@@ -37,3 +37,32 @@ export function SettingsForm({ initial, zones }: { initial: Settings; zones: str
     </form>
   );
 }
+
+export function GitPanel({ initial, dir }: { initial: GitStatus; dir: string }) {
+  const { say } = useStrata();
+  const [g, setG] = useState(initial);
+  const [url, setUrl] = useState(initial.remote ?? '');
+  const [busy, setBusy] = useState(false);
+  const send = async (body: object, ok: string) => {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/git', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await res.json();
+      if (res.ok) { setG(j); say(ok); } else say(j.error, true);
+    } catch { say('Strata is not responding.', true); }
+    setBusy(false);
+  };
+  return (
+    <section><h2>Git</h2>
+      <dl className="mt-3 grid grid-cols-[7rem_1fr] gap-y-1 [&_dt]:text-muted [&_dd]:break-all"><dt>Folder</dt><dd className="font-mono text-sm">{dir}</dd><dt>Commits</dt><dd>{g.commits}{g.head && <> on {g.branch}, latest <code className="font-mono text-sm">{g.head}</code></>}</dd><dt>Author</dt><dd>{g.author ?? 'Not set. Run git config --global user.email'}</dd>{g.remote && <><dt>To push</dt><dd>{g.ahead === null ? 'Never pushed' : g.ahead === 0 ? 'Up to date' : g.ahead}</dd></>}</dl>
+      {g.dirty && <p className="mt-3 border-l-2 border-flag pl-3">Some entries are on disk but not committed. The next entry will include them.</p>}
+      {g.pushError && <p role="alert" className="mt-3 border-l-2 border-flag pl-3 whitespace-pre-wrap">Last push failed: {g.pushError}</p>}
+      <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); void send({ action: 'remote', url }, 'Remote saved'); }}>
+        <label className="block"><span className="lbl">GitHub repository (optional)</span><input className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/you/learning.git" required /></label>
+        <p className="text-sm text-muted">Your ledger includes your journal, so use a private repository. Commits count on your contribution graph once pushed, if the author email above belongs to your GitHub account. For a private repository, turn on private contributions in your GitHub profile.</p>
+        <div className="flex flex-wrap items-center gap-2"><button className="btn" disabled={busy || url === (g.remote ?? '')}>Save remote</button>
+          {g.remote && <><button type="button" className="btn btn-main" disabled={busy || !g.commits} onClick={() => send({ action: 'push' }, 'Pushed')}>Push now</button><label className="flex items-center gap-2 px-2"><input type="checkbox" className="w-4 h-4 accent-[var(--ink)]" checked={g.autopush} disabled={busy} onChange={(e) => send({ action: 'autopush', on: e.target.checked }, e.target.checked ? 'Every entry will be pushed' : 'Automatic push is off')} />Push after every entry</label></>}</div>
+      </form>
+    </section>
+  );
+}

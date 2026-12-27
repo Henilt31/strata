@@ -107,3 +107,8 @@ export function reduce(events: LedgerEvent[], timezone?: string): State {
   }
   return s;
 }
+
+export function findTask(s: State, id: string): { task: Task; roadmap: StoredRoadmap } | null {
+  for (const roadmap of s.roadmaps) for (const task of allTasks(roadmap.doc)) if (task.id === id) return { task, roadmap };
+  return null;
+}

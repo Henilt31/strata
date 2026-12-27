@@ -60,3 +60,36 @@ group('roadmap compiler', () => {
     expect(r.warnings).toHaveLength(1);
   });
 });
+
+group('ledger reduction', () => {
+  it('counts a task once however often it is submitted', () => {
+    const [a] = ids();
+    expect(reduce([save('2026-01-05'), done('2026-01-05', a!), done('2026-01-06', a!)]).metres).toBe(8);
+  });
+  it('undo removes everything the entry caused, and undoing the undo restores it', () => {
+    const [a] = ids();
+    const d = done('2026-01-05', a!), v = ev('2026-01-05', { type: 'void', target: d.id, title: '' });
+    expect(reduce([save('2026-01-05'), d, v])).toMatchObject({ metres: 0 });
+    expect(reduce([save('2026-01-05'), d, v]).memories.size).toBe(0);
+    expect(reduce([save('2026-01-05'), d, v, ev('2026-01-05', { type: 'void', target: v.id, title: '' })]).metres).toBe(8);
+  });
+  it('revalues history when the scale changes', () => {
+    const [a] = ids();
+    const s = reduce([save('2026-01-05'), done('2026-01-05', a!), ev('2026-01-09', { type: 'settings.changed', patch: { metres: { light: 1, steady: 20, deep: 30 } } })]);
+    expect(s.metres).toBe(20);
+  });
+  it('does not count timed minutes twice', () => {
+    const [a] = ids();
+    const s = reduce([save('2026-01-05'), ev('2026-01-05', { type: 'session.logged', task: a, minutes: 25, title: 'T', track: 'Lang', note: '' }), done('2026-01-05', a!)]);
+    expect(s.layers.reduce((x, l) => x + l.minutes, 0)).toBe(40);
+  });
+  it('carries progress through a rename, and swaps safely', () => {
+    const [a, b] = ids();
+    const s = reduce([save('2026-01-05'), done('2026-01-05', a!, { title: 'first' }), done('2026-01-05', b!, { title: 'second' }), save('2026-01-06', MD, { [a!]: b!, [b!]: a! })]);
+    expect([s.done.get(b!)!.title, s.done.get(a!)!.title]).toEqual(['first', 'second']);
+  });
+  it('keeps points for work whose task was later deleted', () => {
+    const [a] = ids();
+    expect(reduce([save('2026-01-05'), done('2026-01-05', a!), save('2026-01-06', '# Rust\n- Other')]).metres).toBe(8);
+  });
+});

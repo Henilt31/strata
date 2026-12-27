@@ -27,3 +27,11 @@ it('makes one real commit per entry, even when many arrive at once', async () =>
   const map = await commitsByEvent();
   for (const r of results) expect(map.get(r.event.id)).toBe(r.hash);
 });
+
+it('refuses double completion and locked tasks', async () => {
+  await record({ type: 'roadmap.saved', source: '- First ^a\n- Second after:a' });
+  const [a, b] = allTasks(reduce((await readLedger()).events).roadmaps[0]!.doc);
+  await expect(record({ type: 'task.done', task: b!.id, confidence: 3, note: '' })).rejects.toThrow(/depends/);
+  await record({ type: 'task.done', task: a!.id, confidence: 3, note: '' });
+  await expect(record({ type: 'task.done', task: a!.id, confidence: 3, note: '' })).rejects.toThrow(/already/);
+});

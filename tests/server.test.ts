@@ -44,3 +44,10 @@ it('survives a half-written line without losing the next entry', async () => {
   const l = await readLedger();
   expect([l.events.length, l.damaged.length]).toEqual([2, 1]);
 });
+
+it('accepts only plain remotes', async () => {
+  await expect(setRemote('--upload-pack=evil')).rejects.toThrow();
+  await expect(setRemote('https://user:token@github.com/a/b.git')).rejects.toThrow();
+  await setRemote('https://github.com/a/b.git');
+  expect(await git(['remote', 'get-url', 'origin'])).toBe('https://github.com/a/b.git');
+});

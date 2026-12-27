@@ -114,3 +114,14 @@ group('scheduling', () => {
     expect(plannedFinish(s, '2026-01-05').get('rust')).toBe('2026-01-07');
   });
 });
+
+group('memory', () => {
+  const m: Memory = { key: 'k', title: '', track: '', prompt: '', stability: 10, last: '2026-01-01', reviews: 0, lapses: 0 };
+  it('falls to 90% after one stability', () => expect(strength(m, '2026-01-11')).toBeCloseTo(0.9));
+  it('schedules sooner after forgetting than after good recall', () => {
+    const d = '2026-01-11';
+    expect(dueOn(grade(m, 'forgot', d), 0.9) < dueOn(grade(m, 'hard', d), 0.9)).toBe(true);
+    expect(dueOn(grade(m, 'hard', d), 0.9) < dueOn(grade(m, 'good', d), 0.9)).toBe(true);
+  });
+  it('cannot be inflated by repeating on the same day', () => expect(grade({ ...m, last: '2026-01-11' }, 'easy', '2026-01-11').stability).toBe(10));
+});

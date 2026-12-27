@@ -58,3 +58,16 @@ export function coreBands(s: State, today: Day, since?: Day): CoreBand[] {
     return { day, track: ls[0]!.track, minutes: ls.reduce((n, l) => n + l.minutes, 0), strength: mem.length ? mem.reduce((a, b) => a + b) / mem.length : 1, items: [...new Set(ls.map((l) => l.title))], gapBefore };
   });
 }
+
+export function minutesByDay(s: State): Map<Day, number> {
+  const m = new Map<Day, number>();
+  for (const l of s.layers) m.set(l.day, (m.get(l.day) ?? 0) + l.minutes);
+  return m;
+}
+export function weeklyMinutes(s: State, today: Day, weeks = 12) {
+  const byDay = minutesByDay(s), start = weekStart(today);
+  return Array.from({ length: weeks }, (_, i) => {
+    const week = addDays(start, (i - weeks + 1) * 7);
+    return { week, minutes: Array.from({ length: 7 }, (_, d) => byDay.get(addDays(week, d)) ?? 0).reduce((a, b) => a + b, 0) };
+  });
+}

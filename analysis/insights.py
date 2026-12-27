@@ -82,3 +82,45 @@ def links(days, rng):
             "verdict": "clear" if p < 0.05 else "none",
         })
     return result
+
+
+def forecast(days, roadmaps, today, rng):
+    """Replays randomly chosen past weeks until the remaining minutes run out.
+
+    Whole weeks are drawn so weekday patterns and streaky stretches survive.
+    """
+    history = [d["minutes"] for d in days[:-1]][-WINDOW:]  # today is unfinished
+    result = {"ready": len(history) >= FORECAST_MIN_DAYS and sum(history) > 0, "days": len(history),
+              "need": FORECAST_MIN_DAYS, "roadmaps": []}
+    if not result["ready"]:
+        return result
+    share = max(1, len(roadmaps))
+    starts = range(len(history) - 6)
+    start_day = date.fromisoformat(today)
+    totals = [sum(history[s:s + 7]) for s in starts]
+    for r in roadmaps:
+        target = r["remaining"] * share
+        finishes = []
+        for _ in range(SIMULATIONS):
+            left, elapsed = target, 0
+            while elapsed < HORIZON:
+                s = rng.choice(starts)
+                if totals[s] < left:
+                    left -= totals[s]
+                    elapsed += 7
+                    continue
+                for minutes in history[s:s + 7]:
+                    left -= minutes
+                    elapsed += 1
+                    if left <= 0:
+                        break
+                break
+            finishes.append(min(elapsed, HORIZON))
+        finishes.sort()
+
+        def at(q):
+            n = finishes[int(q * (SIMULATIONS - 1))]
+            return None if n >= HORIZON else (start_day + timedelta(days=n)).isoformat()
+
+        result["roadmaps"].append({"roadmap": r["roadmap"], "early": at(0.1), "likely": at(0.5), "late": at(0.9)})
+    return result

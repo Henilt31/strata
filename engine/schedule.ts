@@ -49,3 +49,23 @@ export function planDay(s: State, today: Day): Plan {
   }
   return { budget, used, recall, tasks, next: order.slice(tasks.length, tasks.length + 6), doneToday, rest: budget === 0 };
 }
+
+/** When each roadmap would finish if every day's budget were met, shared evenly between roadmaps. */
+export function plannedFinish(s: State, today: Day): Map<string, Day | null> {
+  const left = new Map<string, number>();
+  for (const r of s.roadmaps) if (!r.paused) left.set(r.id, openTasks(s, r).reduce((n, t) => n + t.minutes, 0));
+  const out = new Map<string, Day | null>(s.roadmaps.map((r) => [r.id, null]));
+  const start = new Map(s.roadmaps.map((r) => [r.id, r.doc.start ?? r.savedOn]));
+  for (let i = 0; i < 3650 && left.size; i++) {
+    const d = addDays(today, i);
+    const running = [...left.keys()].filter((id) => start.get(id)! <= d);
+    let pool = s.settings.budget[weekday(d)] ?? 0;
+    for (const [n, id] of running.sort((a, b) => left.get(a)! - left.get(b)!).entries()) {
+      const take = Math.min(left.get(id)!, pool / (running.length - n));
+      pool -= take;
+      left.set(id, left.get(id)! - take);
+      if (left.get(id)! <= 0.01) { out.set(id, d); left.delete(id); }
+    }
+  }
+  return out;
+}

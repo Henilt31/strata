@@ -24,3 +24,28 @@ export function weekday(day: Day): number {
 export function weekStart(day: Day): Day {
   return addDays(day, -((weekday(day) + 6) % 7));
 }
+
+/**
+ * The learner's own calendar day for an instant. Work finished before `rolloverHour`
+ * still belongs to the previous day, so a 1am session does not break a rhythm.
+ */
+export function localDay(at: Date, timeZone: string, rolloverHour: number): Day {
+  const shifted = new Date(at.getTime() - rolloverHour * 3_600_000);
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(shifted);
+  const get = (t: string) => parts.find((p) => p.type === t)!.value;
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...o, timeZone: 'UTC' });
+const short = fmt({ day: 'numeric', month: 'short' });
+const long = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
+const full = fmt({ day: 'numeric', month: 'short', year: 'numeric' });
+export const shortDay = (d: Day) => short.format(toUtc(d));
+export const longDay = (d: Day) => long.format(toUtc(d));
+export const fullDay = (d: Day) => full.format(toUtc(d));
+
+export function duration(min: number): string {
+  const m = Math.round(min);
+  if (m < 60) return `${m}m`;
+  return m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60}h`;
+}

@@ -151,3 +151,32 @@ function breakCycles(r: Roadmap) {
   };
   for (const t of byId.values()) if (!state.has(t.id)) visit(t);
 }
+
+function similarity(a: string, b: string): number {
+  const A = new Set(normal(a).split(' ')), B = new Set(normal(b).split(' '));
+  let hit = 0;
+  for (const w of A) if (B.has(w)) hit++;
+  return (2 * hit) / (A.size + B.size);
+}
+
+export interface Diff { kept: number; added: Task[]; renamed: { from: Task; to: Task }[]; dropped: Task[] }
+
+/** Compares two versions; tasks reworded but still recognisable are paired so progress follows them. */
+export function diffRoadmaps(before: Roadmap | null, after: Roadmap): Diff {
+  const old = before ? allTasks(before) : [], next = allTasks(after);
+  const oldIds = new Set(old.map((t) => t.id)), nextIds = new Set(next.map((t) => t.id));
+  let dropped = old.filter((t) => !nextIds.has(t.id));
+  let added = next.filter((t) => !oldIds.has(t.id));
+  const pairs = dropped.flatMap((from) => added.map((to) => ({ from, to, s: similarity(from.title, to.title) })))
+    .filter((p) => p.s >= 0.6).sort((a, b) => b.s - a.s);
+  const renamed: Diff['renamed'] = [];
+  const used = new Set<string>();
+  for (const { from, to } of pairs) {
+    if (used.has(from.id) || used.has(to.id)) continue;
+    used.add(from.id); used.add(to.id);
+    renamed.push({ from, to });
+  }
+  dropped = dropped.filter((t) => !used.has(t.id));
+  added = added.filter((t) => !used.has(t.id));
+  return { kept: next.length - added.length - renamed.length, added, renamed, dropped };
+}

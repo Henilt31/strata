@@ -64,3 +64,16 @@ export const commandSchema = z.discriminatedUnion('type', [
 ]);
 export type Command = z.infer<typeof commandSchema>;
 type C<T extends Command['type']> = Extract<Command, { type: T }>;
+
+/** Snapshots keep history readable after a roadmap is edited or removed. */
+interface Snapshot { title: string; track: string }
+export type EventBody =
+  | (C<'task.done'> & Snapshot & { minutes: number; effort: Effort; roadmap: string })
+  | (C<'recall.graded'> & Snapshot)
+  | (C<'session.logged'> & Snapshot)
+  | (Extract<Command, { type: 'roadmap.saved' }> & { roadmap: string; title: string; remap: Record<string, string> })
+  | C<'practice.logged'> | C<'day.reviewed'> | C<'week.reviewed'> | C<'resource.added'> | C<'resource.marked'>
+  | (C<'roadmap.paused'> & { title: string }) | (C<'roadmap.removed'> & { title: string })
+  | C<'settings.changed'> | (C<'void'> & { title: string });
+
+export type LedgerEvent = { id: string; at: string; day: string } & EventBody;

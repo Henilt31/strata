@@ -22,3 +22,14 @@ export async function ensureRepo() {
   // Checked by path: asking git would find a parent repository and commit into that instead.
   if (!existsSync(path.join(dataDir(), '.git'))) await git(['init', '-b', 'main']);
 }
+
+/** Returns the short hash, or an error message. A failed commit never loses the event: it is already on disk. */
+export async function commit(message: string): Promise<{ hash: string | null; error: string | null }> {
+  try {
+    await git(['add', '--', 'events']);
+    await git(['-c', 'commit.gpgsign=false', 'commit', '-q', '-m', message.replace(/\s+/g, ' ').slice(0, 200), '--', 'events']);
+    return { hash: await git(['rev-parse', '--short', 'HEAD']), error: null };
+  } catch (e) {
+    return { hash: null, error: (e as Error).message };
+  }
+}

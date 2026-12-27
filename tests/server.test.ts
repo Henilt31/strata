@@ -35,3 +35,12 @@ it('refuses double completion and locked tasks', async () => {
   await record({ type: 'task.done', task: a!.id, confidence: 3, note: '' });
   await expect(record({ type: 'task.done', task: a!.id, confidence: 3, note: '' })).rejects.toThrow(/already/);
 });
+
+it('survives a half-written line without losing the next entry', async () => {
+  await record({ type: 'session.logged', minutes: 10, note: 'one' });
+  const file = path.join(dir, 'events', readdirSync(path.join(dir, 'events'))[0]!);
+  appendFileSync(file, '{"id":"torn"');
+  await record({ type: 'session.logged', minutes: 20, note: 'two' });
+  const l = await readLedger();
+  expect([l.events.length, l.damaged.length]).toEqual([2, 1]);
+});

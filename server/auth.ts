@@ -32,3 +32,15 @@ export function verify(token: string | undefined, now = Date.now()): boolean {
   const given = Buffer.from(sig, 'base64url'), want = mac(`s:${exp}`);
   return given.length === want.length && timingSafeEqual(given, want);
 }
+/** Checking the Host header also stops DNS-rebinding pages from reaching a localhost app. */
+export function isLocalHost(host: string | null): boolean {
+  return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host ?? '');
+}
+export function allowed(host: string | null, token: string | undefined): boolean {
+  return passphrase() ? verify(token) : isLocalHost(host);
+}
+/** Writes must come from our own pages. */
+export function sameOrigin(req: Request): boolean {
+  const origin = req.headers.get('origin');
+  try { return !!origin && new URL(origin).host === req.headers.get('host'); } catch { return false; }
+}

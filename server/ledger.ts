@@ -93,3 +93,33 @@ export function resolve(c: Command, s: State, events: LedgerEvent[], today: stri
     default: return c;
   }
 }
+
+// Next bundles pages and routes separately; the lock has to be shared across the whole process.
+const shared = globalThis as unknown as { __strataLock?: Promise<unknown> };
+
+/** Serialised read → check → append → commit, so simultaneous requests cannot overwrite each other. */
+export function record(c: Command): Promise<{ event: LedgerEvent; hash: string | null; gitError: string | null }> {
+  const run = async () => {
+    const { events } = await readLedger();
+    const s = reduce(events, systemZone());
+    const now = new Date();
+    const today = localDay(now, s.settings.timezone, s.settings.rolloverHour);
+    const event = { id: randomUUID(), at: now.toISOString(), day: today, ...resolve(c, s, events, today) } as LedgerEvent;
+    await ensureRepo();
+    const file = path.join(dataDir(), 'events', `${event.at.slice(0, 7)}.jsonl`);
+    const f = await open(file, 'a+');
+    try {
+      const { size } = await f.stat();
+      // If a crash left half a line behind, start a fresh one rather than corrupting this entry too.
+      const torn = size > 0 && (await f.read(Buffer.alloc(1), 0, 1, size - 1)).buffer[0] !== 10;
+      await f.appendFile(`${torn ? '\n' : ''}${JSON.stringify(event)}\n`);
+      await f.sync();
+    } finally { await f.close(); }
+    const { hash, error } = await commit(describe(event));
+    void autopush();
+    return { event, hash, gitError: error };
+  };
+  const next = (shared.__strataLock ?? Promise.resolve()).then(run, run);
+  shared.__strataLock = next.catch(() => {});
+  return next;
+}
